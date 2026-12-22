@@ -186,7 +186,7 @@
     table.roster th,table.roster td{border-bottom:1px solid var(--border);border-right:1px solid #eef2f7;padding:3px 2px;text-align:center;background:#fff}
     table.roster th{background:#f1f5f9;min-width:44px}table.roster th.mg{color:var(--red)}
     table.roster .nm{position:sticky;left:0;z-index:1;text-align:left;padding:4px 8px;min-width:150px;max-width:190px;border-right:2px solid var(--border)}
-    table.roster select{width:42px;min-height:30px;border:1px solid #cbd5e1;border-radius:4px;background:#fff;font-size:12px}
+    table.roster select{width:52px;min-height:30px;border:1px solid #cbd5e1;border-radius:4px;background:#fff;font-size:12px}
     ul.org,ul.org ul{list-style:none;padding-left:22px}ul.org{padding-left:0}
     ul.org ul{border-left:2px solid #d1d5db;margin-left:12px}
     ul.org li{margin:8px 0}
@@ -423,7 +423,7 @@
  * Yang diganti hanya API_URL.
  * ===================================================================== */
 const API_URL = 'https://script.google.com/macros/s/AKfycbw13_loXMEcE6ukDTFcUF3TU3B-i_xV8D4l-fc4PplRC8WHqvvag2F1iXYkCxLa7Z5kIQ/exec';
-const UI_REV = 2, NEED_CODE_REV = 2;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
+const UI_REV = 4, NEED_CODE_REV = 5;   // revisi tampilan; revisi minimum Code.gs yang dibutuhkan
 
 const S = { token: '', me: null, app: {}, menus: [], allMenus: [], schema: {}, data: {}, refs: {}, settings: {}, alerts: [], rev: 0, route: 'Dashboard', tnOpen: '', users: [], nav: 0, lock: false };
 const TS = {};   // status tiap halaman tabel: pencarian, filter, batas baris
@@ -442,7 +442,7 @@ const today = () => { const d = new Date(); return d.getFullYear() + '-' + ('0' 
 const thisMonth = () => today().slice(0, 7);
 const bulanOf = k => BL[k] || (BL[k] = thisMonth());
 const FL = { L: 'Lihat', I: 'Tambah', C: 'Cetak', E: 'Ubah', D: 'Hapus' };
-const ICON = { dashboard: '📊', me: '🙋', table: '📋', files: '📁', org: '🏢', roster: '🗓️', payroll: '💰', report: '🖨️', recap: '🖨️', payrecap: '🖨️', users: '👥', log: '🧾', settings: '⚙️' };
+const ICON = { dashboard: '📊', me: '🙋', table: '📋', files: '📁', org: '🏢', roster: '🗓️', payroll: '💰', report: '🖨️', recap: '🖨️', payrecap: '🖨️', import: '⬆️', users: '👥', log: '🧾', settings: '⚙️' };
 const UPLOAD_MAX = 5 * 1024 * 1024;
 
 /* ---------------- komunikasi dengan server ---------------- */
@@ -562,7 +562,7 @@ async function go(key) {
   S.route = m.key; S.nav++; closeNav(); refreshNav();
   $('#tTitle').textContent = m.label; $('#tSub').textContent = '';
   $('#view').innerHTML = '<div class="panel"><div class="panel-body empty">Memuat...</div></div>';
-  const R = { dashboard: renderDashboard, me: renderSaya, table: renderTable, files: renderFiles, org: renderOrg, roster: renderRoster, payroll: renderPayroll, report: renderReport, recap: renderRecap, payrecap: renderPayRecap, users: renderUsers, log: renderLog, settings: renderSettings };
+  const R = { dashboard: renderDashboard, me: renderSaya, table: renderTable, files: renderFiles, org: renderOrg, roster: renderRoster, payroll: renderPayroll, report: renderReport, recap: renderRecap, payrecap: renderPayRecap, import: renderImport, users: renderUsers, log: renderLog, settings: renderSettings };
   R[m.type](m);
   window.scrollTo(0, 0);
 }
@@ -653,7 +653,7 @@ const formBtns = (id, label) => '<div class="btn-row" style="margin-top:16px;jus
 function openForm(m, id) {
   const def = S.schema[m.table], r = id ? (S.data[m.table] || []).find(x => x.id === id) : null;
   const cols = def.cols.filter(c => !c.auto);
-  const first = c => r ? r[c.k] : ((c.k === 'status' || c.k === 'tahap') && c.opts ? c.opts[0] : '');
+  const first = c => r ? r[c.k] : (c.t === 'month' && c.k === def.period ? bulanOf(m.key) : (c.k === 'status' || c.k === 'tahap') && c.opts ? c.opts[0] : '');
   openModal((r ? 'Ubah ' : 'Tambah ') + def.label, '<form id="recForm" novalidate><div class="form-grid">' + cols.map(c => fieldHtml(c, first(c))).join('') + '</div>' + formBtns('recBtn') + '</form>');
   $('#recForm').onsubmit = async ev => {
     ev.preventDefault();
@@ -881,9 +881,9 @@ function renderRoster(m) {
       return '<select class="jd" data-nip="' + esc(p.nip) + '" data-d="' + n + '" aria-label="' + esc(p.nama) + ' tanggal ' + n + '"><option value=""></option>' + list.map(c => opt(c, c, v)).join('') + '</select>';
     };
     $('#view').innerHTML = panel('Jadwal Shift', '<div class="filters"><div class="fg"><label>Unit</label><select class="form-control" id="jdUnit">' + units.map(o => opt(o[0], o[1], JS.unit)).join('') + '</select></div><div class="fg"><label>Bulan</label>' + monthInput(m.key) + '</div></div>' +
-      '<div class="muted" style="margin-bottom:8px">' + d.shifts.map(s => '<b>' + esc(s.kode) + '</b> ' + esc(s.nama + ' ' + s.jam_mulai + '–' + s.jam_selesai)).join(' · ') + ' · <b>L</b> Libur</div>' +
+      '<div class="muted" style="margin-bottom:8px">' + d.shifts.map(s => '<b>' + esc(s.kode) + '</b> ' + esc(s.nama + ' ' + (jamShift(s) || (s.jenis === 'Tidak Kerja' ? '' : '(jam belum diisi)')))).join(' · ') + ' · <b>L</b> Libur</div>' +
       (d.pegawai.length ? '<div class="table-responsive"><table class="t roster"><thead><tr><th class="nm">Pegawai</th>' + days.map(n => '<th class="' + (wd(n) === 0 ? 'mg' : '') + '">' + n + '<br><small>' + HARI[wd(n)] + '</small></th>').join('') + '</tr></thead><tbody>' +
-        d.pegawai.map(p => '<tr><td class="nm">' + esc(p.nama) + '<br><small class="muted">' + esc(p.nip) + '</small></td>' + days.map(n => '<td>' + cell(p, n) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' : '<div class="empty">Belum ada pegawai aktif di unit ini.</div>'),
+        d.pegawai.map(p => '<tr><td class="nm">' + esc(p.nama) + '<br><small class="muted">' + esc(p.nip) + (p.rangkap ? ' · rangkap' : '') + '</small></td>' + days.map(n => '<td>' + cell(p, n) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' : '<div class="empty">Belum ada pegawai aktif di unit ini.</div>'),
       (edit && d.pegawai.length ? btn('💾 Simpan Jadwal', 'save-jd', 'btn-primary') : '') + (can(m.key, 'C') && d.pegawai.length ? btn('🖨️ Cetak', 'print-jd') : ''));
   });
 }
@@ -896,7 +896,7 @@ function printRoster() {
   const d = JD.d, days = Array.from({ length: d.hari }, (_, i) => i + 1), u = refOpts('Unit').find(o => o[0] === JD.unit);
   printRaw(kopHtml() + titleHtml('Jadwal Shift ' + (u ? u[1] : ''), fmtBln(JD.bulan) + (JD.dirty ? ' (belum disimpan)' : '')) +
     '<table class="pr-jd"><thead>' + th(['Pegawai'].concat(days)) + '</thead><tbody>' + d.pegawai.map(p => '<tr><td>' + esc(p.nama) + '</td>' + days.map(n => '<td>' + esc(d.cells[p.nip][n] || '') + '</td>').join('') + '</tr>').join('') + '</tbody></table>' +
-    '<div style="font-size:10px;margin-top:6px">' + d.shifts.map(s => esc(s.kode + ' = ' + s.nama + ' ' + s.jam_mulai + '–' + s.jam_selesai)).join(' · ') + ' · L = Libur</div>' + signHtml(S.settings.ttd_jabatan, S.settings.ttd_nama), true);
+    '<div style="font-size:10px;margin-top:6px">' + d.shifts.map(s => esc(s.kode + ' = ' + s.nama + ' ' + jamShift(s))).join(' · ') + ' · L = Libur</div>' + signHtml(S.settings.ttd_jabatan, S.settings.ttd_nama), true);
 }
 
 /* ---------------- Rekap absensi ---------------- */
@@ -938,18 +938,21 @@ function parseMoney(s) {   // "1.500.000" atau "1500000" -> "1500000"
 function buatDraf(m) {
   const bulan = bulanOf(m.key);
   const note = 'Slip berstatus Final tidak diubah. Draf yang sudah ada akan dihitung ulang (perubahan manual hilang).';
-  const done = r => { renderPayroll(m); Swal.fire({ title: 'Draf dibuat', html: r.baru + ' slip baru, ' + r.diganti + ' dihitung ulang, ' + r.dilewati + ' dilewati.' + gagalHtml(r), icon: r.jumlahGagal ? 'warning' : 'success' }); };
+  const done = r => {
+    renderPayroll(m);
+    const ingat = (r.peringatan || []).length ? '<div style="text-align:left;font-size:12px;margin-top:8px"><b>Perlu dicek:</b><br>' + r.peringatan.map(esc).join('<br>') + '</div>' : '';
+    Swal.fire({ title: 'Draf dibuat', html: r.baru + ' slip baru, ' + r.diganti + ' dihitung ulang, ' + r.dilewati + ' dilewati.' + gagalHtml(r) + ingat, icon: r.jumlahGagal || ingat ? 'warning' : 'success' });
+  };
   if (m.jenis === 'Karyawan') {
-    confirmDlg('Buat draf gaji ' + fmtBln(bulan) + '?', 'Diambil dari Gaji Pokok dan Tunjangan per Pegawai. ' + note, 'Buat').then(y => { if (y) call('buatGaji', m.jenis, bulan, []).then(done).catch(fail); });
+    confirmDlg('Buat draf gaji ' + fmtBln(bulan) + '?', 'Diambil dari Gaji Pokok, Tunjangan per Pegawai, Input Gaji Bulanan, dan Jadwal (hari hadir). ' + note, 'Buat').then(y => { if (y) call('buatGaji', m.jenis, bulan, []).then(done).catch(fail); });
     return;
   }
-  openModal('Draf Gaji Medis ' + fmtBln(bulan), '<form id="jsForm"><p>Isi jasa pelayanan tiap pegawai, satu baris <b>NIP;jumlah</b> (salin dari rekap SIMPATIK).</p><p style="margin:8px 0"><input type="file" id="jsFile" class="form-control" accept=".csv,.txt"></p><textarea id="jsText" class="form-control" style="min-height:180px" placeholder="001;1500000&#10;002;750000"></textarea><p class="muted" style="margin-top:8px">' + note + '</p>' + formBtns('jsBtn', 'Buat Draf') + '</form>');
+  openModal('Draf Gaji Medis ' + fmtBln(bulan), '<form id="jsForm"><p>Diambil dari <b>Input Jasa Medis</b> dan <b>Gaji Pokok Medis</b>. Pajak dipotong otomatis untuk pegawai berprofesi Medis.</p><p style="margin:10px 0 4px">Tambahan (boleh kosong): satu baris <b>NIP;jumlah</b>.</p><p style="margin:8px 0"><input type="file" id="jsFile" class="form-control" accept=".csv,.txt"></p><textarea id="jsText" class="form-control" style="min-height:120px" placeholder="001;1500000"></textarea><p class="muted" style="margin-top:8px">' + note + '</p>' + formBtns('jsBtn', 'Buat Draf') + '</form>');
   $('#jsFile').onchange = async ev => { if (ev.target.files[0]) $('#jsText').value = await readText(ev.target.files[0]); };
   $('#jsForm').onsubmit = ev => {
     ev.preventDefault();
     const g = parseCsv($('#jsText').value);
     if (g.length && /nip/i.test(g[0][0])) g.shift();
-    if (!g.length) return Swal.fire('Belum diisi', 'Masukkan NIP dan jumlah jasa.', 'warning');
     busyBtn($('#jsBtn'), async () => { const r = await call('buatGaji', m.jenis, bulan, g.map(c => ({ nip: c[0], jumlah: parseMoney(c[1]) }))); closeModal(); done(r); });
   };
 }
@@ -1019,7 +1022,13 @@ function miniTable(table, rows, skip) {
   const cols = S.schema[table].cols.filter(c => c.list !== false && c.k !== 'pegawai' && (skip || []).indexOf(c.k) < 0);
   return tbl(cols.map(c => esc(c.l)), rows.map(r => tr(cols.map(c => cellHtml(c, r[c.k], table)))), '', 'Belum ada data.');
 }
-const shiftText = k => { if (k === 'L') return 'Libur'; const s = SAYA.shifts.find(x => x.kode === k); return s ? k + '. ' + s.nama + ' (' + s.jam_mulai + '–' + s.jam_selesai + ')' : k; };
+const jamShift = s => !s.jam_mulai ? (s.jam_selesai || '') : s.jam_mulai + '–' + s.jam_selesai + (s.jam_mulai2 ? ' & ' + s.jam_mulai2 + '–' + s.jam_selesai2 : '');
+const shiftText = r => {
+  if (r.shift === 'L') return 'Libur';
+  const unit = r.unit || SAYA.unit_asal, s = SAYA.shifts.find(x => x.kode === r.shift && x.unit === unit) || SAYA.shifts.find(x => x.kode === r.shift && !x.unit);
+  const u = r.unit && r.unit !== SAYA.unit_asal ? refOpts('Unit').find(o => o[0] === r.unit) : null;
+  return (s ? r.shift + '. ' + s.nama + (jamShift(s) ? ' (' + jamShift(s) + ')' : '') : r.shift) + (u ? ' · di ' + u[1] : '');
+};
 function drawSaya() {
   const d = SAYA, p = d.profil;
   const tabs = ['Profil', 'Jadwal', 'Absensi', 'Cuti', 'Slip Gaji', 'Berkas', 'Kredensial', 'Pengembangan', 'Kinerja'];
@@ -1027,7 +1036,7 @@ function drawSaya() {
   const bln = '<div class="filters"><div class="fg"><label>Bulan</label>' + monthInput('Saya') + '</div></div>';
   let body = '', btns = '';
   if (SY.tab === 'Profil') body = '<div class="table-responsive"><table class="t" style="min-width:0"><tbody>' + S.schema.Pegawai.cols.map(c => '<tr><td style="width:200px" class="muted">' + esc(c.l) + '</td><td>' + esc(disp(c, p[c.k])) + '</td></tr>').join('') + '</tbody></table></div>' + h5('Kontrak Kerja') + miniTable('Kontrak', d.kontrak);
-  if (SY.tab === 'Jadwal') body = bln + tbl(['Tanggal', 'Shift'], d.jadwal.slice().sort((a, b) => a.tanggal.localeCompare(b.tanggal)).map(r => tr([esc(fmtLong(r.tanggal)), esc(shiftText(r.shift))])), '', 'Jadwal bulan ini belum dibuat.');
+  if (SY.tab === 'Jadwal') body = bln + tbl(['Tanggal', 'Shift'], d.jadwal.slice().sort((a, b) => a.tanggal.localeCompare(b.tanggal)).map(r => tr([esc(fmtLong(r.tanggal)), esc(shiftText(r))])), '', 'Jadwal bulan ini belum dibuat.');
   if (SY.tab === 'Absensi') body = bln + miniTable('Absensi', d.absensi.slice().sort((a, b) => a.tanggal.localeCompare(b.tanggal)));
   if (SY.tab === 'Cuti') {
     btns = btn('+ Ajukan Cuti/Izin', 'ajukan', 'btn-primary');
@@ -1068,7 +1077,7 @@ function drawUsers() {
   $('#uOut').className = '';
   $('#uOut').innerHTML = tbl(['Username', 'Nama', 'Peran', 'Lingkup Data', 'Pegawai', 'Aktif', 'Aksi'], S.users.map(u => tr(['<b>' + esc(u.username) + '</b>', esc(u.nama), esc(u.role), esc(u.lingkup), esc(peg(u.nip)), badge(u.aktif), '<div class="btn-row"><button class="btn btn-outline btn-sm btn-ic" data-act="u-edit" data-id="' + esc(u.username) + '" title="Ubah">✏️</button><button class="btn btn-danger btn-sm btn-ic" data-act="u-del" data-id="' + esc(u.username) + '" title="Hapus">🗑</button></div>'])));
 }
-const NO_ACCESS = ['dashboard', 'me', 'users', 'settings', 'log'];
+const NO_ACCESS = ['dashboard', 'me', 'users', 'settings', 'log', 'import'];
 function openUser(username) {
   const u = username ? S.users.find(x => x.username === username) : { username: '', nama: '', role: 'Pegawai', aktif: 'Ya', access: S.presets.Pegawai.access, nip: '', lingkup: 'Diri' };
   const keys = S.allMenus.filter(m => NO_ACCESS.indexOf(m.type) < 0);
@@ -1080,7 +1089,7 @@ function openUser(username) {
   openModal(username ? 'Ubah Akun' : 'Tambah Akun', '<form id="uForm" novalidate><div class="form-grid">' +
     '<div class="fg"><label>Username *</label><input id="u_user" class="form-control" value="' + esc(u.username) + '"' + (username ? ' readonly' : '') + ' autocapitalize="off"></div>' +
     '<div class="fg"><label>Nama *</label><input id="u_nama" class="form-control" value="' + esc(u.nama) + '"></div>' +
-    '<div class="fg"><label>Password sementara ' + (username ? '<small>(kosongkan jika tidak diganti)</small>' : '*') + '</label><input id="u_pw" type="text" class="form-control" autocomplete="off" placeholder="minimal 8 karakter"><small>Pengguna wajib menggantinya saat masuk.</small></div>' +
+    '<div class="fg"><label>Password ' + (username ? '<small>(kosongkan jika tidak diganti)</small>' : '*') + '</label><input id="u_pw" type="text" class="form-control" autocomplete="off" placeholder="minimal 8 karakter"><small>Langsung dipakai pengguna untuk masuk.</small></div>' +
     '<div class="fg"><label>Peran</label><select id="u_role" class="form-control">' + S.roles.map(r => opt(r, r, u.role)).join('') + '</select><small>Memilih peran mengisi hak akses bawaannya.</small></div>' +
     '<div class="fg"><label>Pegawai</label><select id="u_nip" class="form-control"><option value="">- tidak dihubungkan -</option>' + S.pegawaiList.map(p => opt(p.k, p.k + '. ' + p.l, u.nip)).join('') + '</select></div>' +
     '<div class="fg"><label>Lingkup data</label><select id="u_scope" class="form-control">' + opt('Semua', 'Semua pegawai', u.lingkup) + opt('Unit', 'Unit sendiri', u.lingkup) + opt('Diri', 'Diri sendiri', u.lingkup) + '</select></div>' +
@@ -1112,15 +1121,70 @@ function renderLog() {
   $('#tSub').textContent = '500 aktivitas terakhir';
   load(() => call('getLog'), r => { $('#view').innerHTML = panel('Log Aktivitas', tbl(['Waktu', 'User', 'Aksi', 'Keterangan'], r.map(x => tr([esc(x.waktu), esc(x.user), esc(x.aksi), esc(x.keterangan)])), '', 'Belum ada log.')); });
 }
-const SET_FIELDS = [['org', 'Nama organisasi (kop)'], ['alamat', 'Alamat / kontak (kop)'], ['kota', 'Kota (tanda tangan)'], ['ttd_jabatan', 'Jabatan penandatangan'], ['ttd_nama', 'Nama penandatangan'], ['keu_jabatan', 'Jabatan penandatangan slip gaji'], ['keu_nama', 'Nama penandatangan slip gaji'], ['toleransi', 'Toleransi terlambat (menit)']];
+const SET_FIELDS = [['org', 'Nama organisasi (kop)'], ['alamat', 'Alamat / kontak (kop)'], ['kota', 'Kota (tanda tangan)'], ['ttd_jabatan', 'Jabatan penandatangan'], ['ttd_nama', 'Nama penandatangan'], ['keu_jabatan', 'Jabatan penandatangan slip gaji'], ['keu_nama', 'Nama penandatangan slip gaji'], ['toleransi', 'Toleransi terlambat (menit)'], ['pajak_medis', 'Pajak jasa medis (%)'], ['lembur_bagi_hari', 'Lembur harian: gaji pokok dibagi'], ['lembur_bagi_jam', 'Lembur per jam: gaji pokok dibagi'], ['lembur_kali', 'Pengali lembur'], ['potong_sakit', 'Potongan per hari sakit (0,5 = setengah hari)']];
 function renderSettings() {
   const st = S.settings;
   $('#tSub').textContent = 'Dipakai pada kop dan tanda tangan semua cetakan';
-  $('#view').innerHTML = panel('Kop &amp; Tanda Tangan', '<form id="stForm"><div class="form-grid">' + SET_FIELDS.map(f => '<div class="fg"><label>' + f[1] + '</label><input id="st_' + f[0] + '" class="form-control"' + (f[0] === 'toleransi' ? ' type="number" min="0" max="120"' : '') + ' value="' + esc(st[f[0]] || '') + '"></div>').join('') + '</div><div class="btn-row" style="margin-top:16px"><button class="btn btn-primary" type="submit" id="stBtn">Simpan</button></div></form>');
+  $('#view').innerHTML = panel('Kop, Tanda Tangan &amp; Hitungan', '<form id="stForm"><div class="form-grid">' + SET_FIELDS.map(f => '<div class="fg"><label>' + f[1] + '</label><input id="st_' + f[0] + '" class="form-control"' + (f[0] === 'toleransi' ? ' type="number" min="0" max="120"' : /^(pajak_|lembur_|potong_)/.test(f[0]) ? ' type="number" min="0" step="any"' : '') + ' value="' + esc(st[f[0]] || '') + '"></div>').join('') + '</div><div class="btn-row" style="margin-top:16px"><button class="btn btn-primary" type="submit" id="stBtn">Simpan</button></div></form>');
   $('#stForm').onsubmit = ev => {
     ev.preventDefault(); const o = {}; SET_FIELDS.forEach(f => { o[f[0]] = $('#st_' + f[0]).value; });
     busyBtn($('#stBtn'), async () => { S.settings = await call('saveSettings', o); toast('Pengaturan tersimpan'); });
   };
+}
+
+/* ---------------- Impor Data dari Excel (Admin) ---------------- */
+const IMP_TABS = ['Unit', 'Jabatan', 'Pegawai', 'Shift', 'Penugasan', 'Komponen', 'GajiDasar', 'KomponenPegawai', 'VariabelGaji', 'JasaMedis', 'Jadwal'];
+const XLSX_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+let IMP = null;
+function loadXlsx() {
+  if (window.XLSX) return Promise.resolve();
+  return new Promise((res, rej) => { const el = document.createElement('script'); el.src = XLSX_URL; el.onload = () => res(); el.onerror = () => { el.remove(); rej(new Error('Pembaca Excel gagal dimuat. Periksa internet lalu coba lagi.')); }; document.head.appendChild(el); });
+}
+function xlsxVal(k, v) {   // sel tanggal/jam Excel dikembalikan ke teks
+  const p = n => ('0' + n).slice(-2);
+  if (typeof v === 'number' && /^jam_/.test(k) && v >= 0 && v < 1) { const mnt = Math.round(v * 1440); return p(Math.floor(mnt / 60)) + ':' + p(mnt % 60); }
+  if (typeof v === 'number' && /^(tanggal|tgl_|mulai|selesai|bulan)/.test(k) && v > 20000 && v < 90000) { const d = new Date(Math.round((v - 25569) * 86400000)).toISOString(); return k === 'bulan' ? d.slice(0, 7) : d.slice(0, 10); }
+  return String(v === null || v === undefined ? '' : v).trim();
+}
+async function readImport(file) {
+  await loadXlsx();
+  const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+  const data = {};
+  IMP_TABS.forEach(t => {
+    if (!wb.Sheets[t]) return;
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[t], { defval: '', raw: true }).map(r => { const o = {}; Object.keys(r).forEach(k => { o[k.trim()] = xlsxVal(k.trim(), r[k]); }); return o; });
+    if (rows.length) data[t] = rows;
+  });
+  return data;
+}
+const impTable = r => tbl(['Data', 'Baru', 'Diubah', 'Sama', 'Ditolak'], r.hasil.map(h => tr([esc(h.label), fmtNum(h.baru), fmtNum(h.diubah), fmtNum(h.sama), h.jumlahGagal ? '<b style="color:var(--red)">' + fmtNum(h.jumlahGagal) + '</b>' : '0'])), '', 'Tidak ada data.') +
+  r.hasil.filter(h => h.jumlahGagal).map(h => '<div style="font-size:12px;margin-top:8px"><b>' + esc(h.label) + '</b><br>' + h.gagal.map(esc).join('<br>') + (h.jumlahGagal > h.gagal.length ? '<br>…dan ' + (h.jumlahGagal - h.gagal.length) + ' lagi' : '') + '</div>').join('');
+function renderImport() {
+  IMP = null;
+  $('#tSub').textContent = 'Isi banyak data sekaligus dari satu file Excel';
+  $('#view').innerHTML = panel('Impor Data Excel', '<p style="margin-bottom:8px">Pilih file .xlsx. Nama sheet yang dibaca: <b>' + IMP_TABS.join(', ') + '</b>. Baris pertama berisi nama kolom.</p><p class="muted" style="margin-bottom:10px">Impor tidak menghapus data. Data dengan kode/NIP yang sama akan diubah; kolom kosong tidak menimpa isi lama. Backup Google Sheet dulu.</p><input type="file" id="impFile" class="form-control" accept=".xlsx"><div id="impOut" style="margin-top:14px"></div>');
+  $('#impFile').onchange = async ev => {
+    const f = ev.target.files[0], out = $('#impOut'); IMP = null; if (!f) return;
+    out.innerHTML = '<div class="empty">Memeriksa...</div>';
+    try {
+      const data = await readImport(f);
+      if (!Object.keys(data).length) throw new Error('Tidak ada sheet yang dikenal di file ini.');
+      const r = await call('importData', data, false);
+      const ubah = r.hasil.reduce((a, h) => a + h.baru + h.diubah, 0);
+      IMP = data;
+      out.innerHTML = '<p style="margin-bottom:8px"><b>Hasil pemeriksaan (belum disimpan)</b></p>' + impTable(r) + (ubah ? '<div class="btn-row" style="margin-top:12px">' + btn('⬆️ Impor Sekarang', 'imp-go', 'btn-primary') + '</div>' : '<p style="margin-top:10px">Tidak ada yang perlu diimpor.</p>');
+    } catch (e) { out.innerHTML = ''; fail(e); }
+  };
+}
+async function runImport(b) {
+  if (!IMP || !(await confirmDlg('Simpan data impor?', 'Baris yang ditolak tidak ikut disimpan.', 'Simpan'))) return;
+  b.disabled = true; b.textContent = 'Menyimpan...';
+  try {
+    const r = await call('importData', IMP, true);
+    IMP = null; await reload();
+    $('#impOut').innerHTML = '<p style="margin-bottom:8px"><b>Tersimpan</b></p>' + impTable(r);
+    toast('Impor selesai');
+  } catch (e) { b.disabled = false; b.textContent = '⬆️ Impor Sekarang'; fail(e); }
 }
 
 /* ---------------- Ganti password, modal ---------------- */
@@ -1171,6 +1235,7 @@ document.addEventListener('click', ev => {
     case 'del-file': delFile(m, id); break;
     case 'print-org': printOrg(); break;
     case 'save-jd': saveRoster(a); break;
+    case 'imp-go': runImport(a); break;
     case 'print-jd': printRoster(); break;
     case 'print-rk': printRecap(m); break;
     case 'gaji-buat': buatDraf(m); break;
